@@ -1,0 +1,25 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: "Sample SQS Queue using CFN"
+
+Parameters:
+  queueName:
+    Type: String
+    Description: Name of the SQS Queue
+    Default: "s3EventQueueCfn"
+
+Resources:
+  primaryQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Ref queueName
+      RedrivePolicy: 
+        deadLetterTargetArn: !GetAtt deadLetterQueue.Arn
+        maxReceiveCount: 3
+      VisibilityTimeout: 10
+
+  deadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Join ["-", [!Ref queueName, "DLQ"]]
+      VisibilityTimeout: 10
+   

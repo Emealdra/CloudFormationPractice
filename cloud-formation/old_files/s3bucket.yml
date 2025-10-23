@@ -1,0 +1,15 @@
+AWSTemplateFormatVersion: 2010-09-09
+
+Description: Sample S3 Bucket using Cloud Formation
+
+Parameters:
+  s3BucketName:
+    Type: "String"
+    Default: "elpm-trn-mycfn-mybucket"
+    Description: "The S3 Bucket Name"
+
+Resources:
+  MyS3Bucket:
+    Type: "AWS::S3::Bucket"
+    Properties:
+      BucketName: !Ref "s3BucketName"

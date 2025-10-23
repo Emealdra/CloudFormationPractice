@@ -1,0 +1,58 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: "DynamoDB Table with IAM Policy Template"
+
+Parameters:
+  tableName:
+    Type: String
+    Description: The DynamoDB Table Name
+  attributeName:
+    Type: String
+    Description: The primary key attribute name
+  policyName:
+    Type: String
+    Description: The IAM policy name
+  roleArns:
+    Type: CommaDelimitedList
+    Description: List of IAM role ARNs to attach the policy to
+
+Resources:
+  databaseTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      AttributeDefinitions: 
+        - AttributeName: !Ref attributeName
+          AttributeType: "S"
+      KeySchema:
+        - AttributeName: !Ref attributeName
+          KeyType: "HASH"
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+      TableClass: "STANDARD"
+      TableName: !Ref tableName
+      
+  databaseTablePolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: !Ref policyName
+      PolicyDocument:  
+        Version: 2012-10-17
+        Statement:
+          - Effect: "Allow"
+            Action:
+            - "dynamodb:PutItem"
+            - "dynamodb:UpdateItem"
+            - "dynamodb:Scan"
+            Resource: !GetAtt databaseTable.Arn
+      Roles: !Ref roleArns
+
+Outputs:
+  TableArn:
+    Description: "DynamoDB Table ARN"
+    Value: !GetAtt databaseTable.Arn
+  TableName:
+    Description: "DynamoDB Table Name"
+    Value: !Ref databaseTable
+
+  
+  

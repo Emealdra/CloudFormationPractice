@@ -1,0 +1,90 @@
+AWSTemplateFormatVersion: 2010-09-09
+
+Description: EC2 Instance using Cloud Formation
+
+Parameters:
+  serverType:
+    Description: "EC2 Server Type"
+    Type: String
+    Default: "LinuxServer"
+    AllowedValues:
+      - "LinuxServer"
+      - "LinuxWebServer"
+  instanceType:
+    Description: "linux_server"
+    Type: String
+    Default: "t3.micro"
+    AllowedValues:
+    - "t3.micro"
+    - "t3.small"
+  vpcId:
+    Description: "VPC ID"
+    Type: String
+    Default: "vpc-015177c3ceef69998"
+  keyPair:
+    Description: "EC2 Key Pair"
+    Type: String
+    Default: "aws-trn-2025"
+
+Mappings:
+  ec2AMI:
+    LinuxServer:
+      amiId: "ami-0341d95f75f311023"
+      instanceType: "t3.micro"
+    LinuxWebServer:
+      amiId: "ami-0234dd1d92beae2e1"
+      instanceType: "t3.small"
+
+Conditions:
+  IsLinuxWebServer: !Equals 
+    - !Ref serverType
+    - "LinuxWebServer"
+
+Resources:
+  ec2Instance:
+    Type: "AWS::EC2::Instance"
+    Properties:
+      BlockDeviceMappings: 
+        - DeviceName: "/dev/sda1"
+          Ebs: 
+            VolumeSize: 8 
+      ImageId: 
+        Fn::FindInMap: 
+          - ec2AMI
+          - !Ref serverType
+          - amiId
+      InstanceType: !Ref instanceType
+      KeyName: !Ref keyPair
+      SecurityGroupIds: 
+        - !GetAtt ec2SecurityGroup.GroupId
+
+  ec2SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: "CFN Linux Server Security securityGroupId" # Required
+      GroupName: "cfnLinuxSecGroup"
+      SecurityGroupEgress: 
+        - CidrIp: "0.0.0.0/0"
+          Description: "Allow all outbound"
+          FromPort: "-1"
+          IpProtocol: "-1"
+          ToPort: "-1"
+      SecurityGroupIngress: 
+        - CidrIp: "0.0.0.0/0"
+          Description: "Allow SSH"
+          FromPort: 22
+          IpProtocol: "tcp"
+          ToPort: 22
+        - !If [IsLinuxWebServer, !Ref webServerIngress, AWS::NoValue]
+      VpcId: !Ref vpcId
+  
+  webServerIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: IsLinuxWebServer
+    Properties:
+      CidrIp: "0.0.0.0/0"
+      Description: "Allow HTTP"
+      FromPort: 80
+      IpProtocol: "tcp"
+      ToPort: 80
+  

@@ -1,0 +1,34 @@
+AWSTemplateFormatVersion: 2010-09-09
+Transform: AWS::Serverless-2016-10-31
+
+Description: Sample Lambda API Gateway with CFN
+
+Parameters:
+  restApiName:
+    Type: String
+    Description: "Name of the REST API"
+    Default: "restApiSampleCfn"
+
+Resources:
+
+  restApi:
+    Type: AWS::ApiGateway::RestApi
+    Properties:
+      Description: "Sample REST API Using CFN"
+      Name: !Ref "restApiName"
+
+  restApiResource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      ParentId: !GetAtt restApi.RootResourceId
+      PathPart: hello
+      RestApiId: !Ref restApi
+      
+  helloRestMethod:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      ApiKeyRequired: false
+      AuthorizationType: "NONE"
+      HttpMethod: "GET" # Required
+      ResourceId: !Ref restApiResource
+      RestApiId: !Ref restApi

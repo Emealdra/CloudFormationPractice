@@ -1,0 +1,148 @@
+AWSTemplateFormatVersion: 2010-09-09
+
+Description: Basic templates for AWS resources 
+
+Parameters:
+  s3BucketName:
+    Type: String
+    Default: my-sample-bucket
+  amiId:
+    Type: AWS::EC2::Image::Id
+    Default: ami-0abcdef1234567890
+  instanceType:
+    Type: String
+    Default: t2.micro
+  keyPair:
+    Type: AWS::EC2::KeyPair::KeyName
+  functionName:
+    Type: String
+    Default: my-lambda-function
+  lambdaZipFile:
+    Type: String
+    Default: function.zip
+  handler:
+    Type: String
+    Default: index
+  s3BucketToMonitor:
+    Type: String
+    Default: my-monitored-bucket
+
+Resources:
+
+# ===============================
+#          S3 Bucket
+# ===============================
+  MyS3Bucket:
+    Type: "AWS::S3::Bucket"
+    Properties:
+      BucketName: !Ref "s3BucketName"
+
+# ===============================
+#          EC2 Instance
+# ===============================
+  ec2Instance:
+    Type: "AWS::EC2::Instance"
+    Properties:
+      BlockDeviceMappings: 
+        - DeviceName: "/dev/sda1"
+          Ebs: 
+            VolumeSize: 8 
+      ImageId: !Ref amiId
+      InstanceType: !Ref instanceType
+      KeyName: !Ref keyPair
+      SecurityGroupIds: 
+        - !GetAtt ec2SecurityGroup.GroupId   #From Created SecGroup Resource
+
+# ===============================
+#          EC2 SecGroup
+# ===============================
+  ec2SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: "CFN Linux Server Security securityGroupId" # Required
+      GroupName: "cfnLinuxSecGroup"
+      SecurityGroupEgress: 
+        - CidrIp: "0.0.0.0/0"
+          Description: "Allow all outbound"
+          FromPort: -1
+          IpProtocol: "-1"
+          ToPort: -1
+      SecurityGroupIngress: 
+        - CidrIp: "0.0.0.0/0"
+          Description: "Allow HTTP"
+          FromPort: 80
+          IpProtocol: "tcp"
+          ToPort: 80
+      VpcId: "vpc-054a4cb1448610ce4"
+
+# ===============================
+#          Lambda Function
+# ===============================
+  lambdaFunction:
+      Type: AWS::Lambda::Function
+      Properties:
+        Code:
+          S3Bucket: !Ref s3BucketName
+          S3Key: !Join ["/", ["lambda", !Ref lambdaZipFile]]
+        Description: "Sample Lambda Using CFN"
+        FunctionName: !Ref functionName
+        Handler: !Join [".", [!Ref handler, "handler"]]
+        Role: !GetAtt lambdaFunctionRole.Arn
+        Runtime: "python3.12"
+        Timeout: 60
+
+# ===============================
+#          Lambda Role
+# ===============================
+  lambdaFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: 
+        Version: "2012-10-17"
+        Statement:
+          - Effect: "Allow"
+            Principal:
+              Service:
+                - "lambda.amazonaws.com"
+            Action:
+              - "sts:AssumeRole" 
+      Description: !Join [" ", ["IAM Role for", !Ref functionName, "lambda function"]]
+      RoleName: !Join ["-", [!Ref functionName, "lambda" ,"role"]]
+      Policies: 
+        - PolicyName: !Join ["-", [!Ref functionName, "execution" ,"policy"]]
+          PolicyDocument: 
+            Version: "2012-10-17"
+            Statement:
+              - Effect: "Allow"
+                Action: 
+                  - "logs:CreateLogGroup"
+                Resource: 
+                  - "arn:aws:logs:*:*:*"
+              - Effect: "Allow"
+                Action: 
+                  - "logs:CreateLogStream"
+                  - "logs:PutLogEvents"
+                Resource: 
+                  - !Join ["",["arn:aws:logs:*:*:log-group:/aws/lambda/", !Ref functionName, ":*"]]
+
+# ===============================
+#       S3 with Lambda Trigger
+# ===============================
+  S3BucketWithTrigger:
+    Type: AWS::S3::Bucket
+    DependsOn: "s3LambdaInvokePermission"
+    Properties:
+      BucketName: !Ref s3BucketToMonitor
+      NotificationConfiguration:
+        LambdaConfigurations:
+          - Event: "s3:ObjectCreated:*"
+            Function: !GetAtt lambdaFunction.Arn
+
+  s3LambdaInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: "lambda:InvokeFunction"
+      FunctionName: !GetAtt lambdaFunction.Arn
+      Principal: "s3.amazonaws.com"
+      SourceAccount: !Ref "AWS::AccountId"
+      SourceArn: !Sub "arn:aws:s3:::${s3BucketToMonitor}"

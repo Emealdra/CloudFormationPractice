@@ -1,0 +1,16 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: "Sample Lambda Function using CFN"
+
+Resources: 
+  LogicalID:
+    Type: AWS::Lambda::Function
+    Properties:
+      Code:
+        S3Bucket: "String"
+        S3Key: "String"
+      Description: "Sample Lambda Using CFN"
+      FunctionName: "fnHelloWorldCfn"
+      Handler: "String"
+      Role: "String" # Required
+      Runtime: "python3.12"
+      Timeout: 60

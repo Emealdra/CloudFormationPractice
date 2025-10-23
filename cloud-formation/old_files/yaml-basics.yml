@@ -1,0 +1,17 @@
+
+key1: "string value"
+non_inline_key1:
+  "non inline string value"
+
+key2: 1 #This is a comment
+
+parent key:
+  child key1: "child value 1"
+  child key2: "child value 2"
+  child key3: 
+    key3 child: "key 3 value"
+
+array key: 
+  - "array value 1"
+  - "array value 2"
+

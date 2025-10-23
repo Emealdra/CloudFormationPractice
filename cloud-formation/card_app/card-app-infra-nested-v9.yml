@@ -1,0 +1,170 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: Sample Lambda API Gateway with CFN
+
+Parameters:
+  restApiName:
+    Type: String
+    Description: "Name of the REST API"
+    Default: "cardApiCfn"
+  lambdaS3Bucket:
+    Type: String
+    Description: The S3 Bucket Name where Lambda is stored
+    Default: elpm-trn-cfn-scripts 
+
+  #Card List LambdaParams
+  listFunctionName:
+    Type: String
+    Description: The Card List Lambda Function Name
+    Default: fnCardListApiCfn
+  listLambdaZipFile:
+    Type: String
+    Description: The Lambda zip file in the lambda/ folder
+    Default: fn_card_list_cfn-v4.zip
+  listHandler:
+    Type: String
+    Description: The Lambda Function Handler
+    Default: "fn_card_list_cfn.lambda_handler"
+
+  #Card Status Update LambdaParams
+  statusFunctionName:
+    Type: String
+    Description: The Card Status Update Lambda Function Name
+    Default: fnCardStatusApiCfn
+  statusLambdaZipFile:
+    Type: String
+    Description: The Lambda zip file in the lambda/ folder
+    Default: fn_card_status_update_cfn-v1.zip
+  statusHandler:
+    Type: String
+    Description: The Lambda Function Handler
+    Default: "fn_card_status_update_cfn.lambda_handler"
+
+  #Card Register LambdaParams
+  registerFunctionName:
+    Type: String
+    Description: The Card Register Lambda Function Name
+    Default: fnCardRegisterApiCfn
+  registerLambdaZipFile:
+    Type: String
+    Description: The Lambda zip file in the lambda/ folder
+    Default: fn_card_reg_cfn-v1.zip
+  registerHandler:
+    Type: String
+    Description: The Lambda Function Handler
+    Default: "fn_card_reg_cfn.lambda_handler"
+
+Resources:
+  restApi:
+    Type: AWS::ApiGateway::RestApi
+    Properties:
+      Description: "Sample REST API Using CFN"
+      Name: !Ref "restApiName"
+
+# API RESOURCES
+  listEndpoint:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: "https://elpm-trn-cfn-scripts.s3.us-east-1.amazonaws.com/template/api-endpoint.yml"
+      Parameters:
+        restApiId: !Ref restApi
+        parentResourceId: !GetAtt restApi.RootResourceId
+        pathPart: "list"
+        httpMethod: "GET"
+        lambdaFunctionArn: !GetAtt listLambdaFunction.Outputs.FunctionArn
+
+  statusEndpoint:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: "https://elpm-trn-cfn-scripts.s3.us-east-1.amazonaws.com/template/api-endpoint.yml"
+      Parameters:
+        restApiId: !Ref restApi
+        parentResourceId: !GetAtt restApi.RootResourceId
+        pathPart: "update-status"
+        httpMethod: "POST"
+        lambdaFunctionArn: !GetAtt statusLambdaFunction.Outputs.FunctionArn
+
+  registerEndpoint:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: "https://elpm-trn-cfn-scripts.s3.us-east-1.amazonaws.com/template/api-endpoint.yml"
+      Parameters:
+        restApiId: !Ref restApi
+        parentResourceId: !GetAtt restApi.RootResourceId
+        pathPart: "register"
+        httpMethod: "POST"
+        lambdaFunctionArn: !GetAtt registerLambdaFunction.Outputs.FunctionArn
+
+# API FUNCIONS AND ROLES
+  #Card List Lambda Function
+  listLambdaFunction:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: "https://elpm-trn-cfn-scripts.s3.us-east-1.amazonaws.com/template/lambda-function.yaml" 
+      Parameters:
+        s3BucketName: !Ref lambdaS3Bucket
+        functionLambdaZipFile: !Ref listLambdaZipFile
+        functionName: !Ref listFunctionName
+        functionHandler: !Ref listHandler
+        functionDescription: "Card List API Using CFN"
+
+  #Card Status Lambda Function
+  statusLambdaFunction:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: "https://elpm-trn-cfn-scripts.s3.us-east-1.amazonaws.com/template/lambda-function.yaml" 
+      Parameters:
+        s3BucketName: !Ref lambdaS3Bucket
+        functionLambdaZipFile: !Ref statusLambdaZipFile
+        functionName: !Ref statusFunctionName
+        functionHandler: !Ref statusHandler
+        functionDescription: "Card status API using CFN"
+
+  #Card Register Lambda Function
+  registerLambdaFunction:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: "https://elpm-trn-cfn-scripts.s3.us-east-1.amazonaws.com/template/lambda-function.yaml" 
+      Parameters:
+        s3BucketName: !Ref lambdaS3Bucket
+        functionLambdaZipFile: !Ref registerLambdaZipFile
+        functionName: !Ref registerFunctionName
+        functionHandler: !Ref registerHandler
+        functionDescription: "Card register API using CFN"
+  
+# DEPLOYMENT AND STAGE
+  #RestAPI Stage
+  restApiStage:
+    Type: AWS::ApiGateway::Stage
+    Properties:
+      DeploymentId: !Ref restApiStageDeployment
+      Description: "Dev Deployment Stage"
+      MethodSettings: 
+        - HttpMethod: "*"
+          ResourcePath: "/*"
+      RestApiId: !Ref "restApi" 
+      StageName: "dev"
+
+  #RestAPI Deployment
+  restApiStageDeployment:
+    Type: AWS::ApiGateway::Deployment
+    DependsOn: 
+      - listEndpoint
+      - statusEndpoint  
+      - registerEndpoint
+    Properties:
+      RestApiId: !Ref "restApi"
+
+# DATABASE
+  cardDatabase:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: "https://elpm-trn-cfn-scripts.s3.us-east-1.amazonaws.com/template/basic-database.yml" 
+      Parameters:
+        tableName: "card_account_cfn"
+        attributeName: "card_no"
+        policyName: "card_account_read_write_cfn"
+        roleArns: !Join [",", [
+          !GetAtt listLambdaFunction.Outputs.IAMRole,
+          !GetAtt statusLambdaFunction.Outputs.IAMRole,
+          !GetAtt registerLambdaFunction.Outputs.IAMRole
+        ]]

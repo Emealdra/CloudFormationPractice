@@ -1,0 +1,38 @@
+AWSTemplateFormatVersion: 2010-09-09
+
+Description: EC2 Instance using Cloud Formation
+
+Parameters:
+  amiId:
+    Description: "EC2 AMI ID"
+    Type: String
+    Default: "ami-0e1d35993cb249cee"
+  instanceType:
+    Description: "EC2 Instance Type"
+    Type: String
+    Default: "t3.micro"
+    AllowedValues:
+    - "t3.micro"
+    - "t3.small"
+  securityGroupId:
+    Description: "Security Group ID"
+    Type: String
+    Default: "sg-002fea6e8d9ad1054"
+  keyPair:
+    Description: "EC2 Key Pair"
+    Type: String
+    Default: "aws-trn-2025-oregon"
+
+Resources:
+  ec2Instance:
+    Type: "AWS::EC2::Instance"
+    Properties:
+      BlockDeviceMappings: 
+        - DeviceName: "/dev/sda1"
+          Ebs: 
+            VolumeSize: 8 
+      ImageId: !Ref amiId
+      InstanceType: !Ref instanceType
+      KeyName: !Ref keyPair
+      SecurityGroupIds: 
+        - !Ref securityGroupId
